@@ -1,0 +1,15 @@
+[project]
+name = "project"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "apache-airflow==3.1.6",
+    "pytest>=9.2.0",
+]
