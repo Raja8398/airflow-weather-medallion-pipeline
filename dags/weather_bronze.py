@@ -2,11 +2,13 @@ from pathlib import Path
 
 import pendulum
 import requests
-from airflow.sdk import dag, task
+from airflow.sdk import Asset, dag, task
 
 DATA = Path("/opt/airflow/data")
 LAT, LON = 28.61, 77.21  # change to your city
 TIMEZONE = "Asia/Kolkata"
+
+BRONZE = Asset(name="bronze_asset", uri="file:///opt/airflow/data/bronze")
 
 
 def target_date(logical_date) -> str:
@@ -16,15 +18,15 @@ def target_date(logical_date) -> str:
 
 
 @dag(
-    dag_id="weather_pipeline",
+    dag_id="weather_bronze",
     start_date=pendulum.datetime(2026, 12, 1, tz=TIMEZONE),
     schedule="@daily",
     catchup=False,
     default_args={"retries": 2},
 )
-def weather_pipeline():
-    @task
-    def bronze(logical_date=None) -> str:
+def weather_bronze():
+    @task(outlets=[BRONZE])
+    def bronze(logical_date=None, outlet_events=None) -> str:
         ds = target_date(logical_date)
         resp = requests.get(
             "https://archive-api.open-meteo.com/v1/archive",
@@ -42,9 +44,10 @@ def weather_pipeline():
         out = DATA / "bronze" / f"dt={ds}" / "raw.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(resp.text)
+        outlet_events[BRONZE].extra = {"dt": ds}  # tell silver which day landed
         return str(out)
 
     bronze()
 
 
-weather_pipeline()
+weather_bronze()
